@@ -1114,6 +1114,10 @@ function startOrderTimer() {
 
 function startOffersPolling() {
     if (offersPollInterval) clearInterval(offersPollInterval);
+    
+    // Запоминаем, сколько офферов было в прошлый раз
+    window._lastOffersCount = 0;
+    
     offersPollInterval = setInterval(async function() {
         if (passengerSheetStep !== 'waiting') return;
         try {
@@ -1121,6 +1125,7 @@ function startOffersPolling() {
             var myOrder = (data.orders || []).find(function(o) { return o.id === window.currentOrderId; });
             if (!myOrder) return;
             
+            // Если водитель принял заказ
             if (myOrder.status === 'taken' || myOrder.status === 'arrived') {
                 clearInterval(offersPollInterval);
                 clearInterval(orderTimerInterval);
@@ -1130,7 +1135,23 @@ function startOffersPolling() {
                 return;
             }
             
+            // Если появились офферы
             if (myOrder.offers && myOrder.offers.length > 0) {
+                var currentCount = myOrder.offers.length;
+                
+                // [ФИЧА] Если офферов стало больше — играем звук!
+                if (currentCount > window._lastOffersCount) {
+                    if (typeof playNotificationSound === 'function') {
+                        playNotificationSound();
+                    }
+                    // Если это первый оффер, поменяем заголовок
+                    if (window._lastOffersCount === 0) {
+                        var header = document.querySelector('.waiting-header');
+                        if (header) header.textContent = '💰 Есть предложения!';
+                    }
+                }
+                window._lastOffersCount = currentCount;
+                
                 renderOffersIntoSheet(myOrder.offers, myOrder.id);
             }
         } catch (e) {}
